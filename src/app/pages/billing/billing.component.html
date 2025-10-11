@@ -1,0 +1,64 @@
+<div class="billing-page">
+  <div class="left-col">
+    <div class="header-row">
+      <h2>Order</h2>
+      <div class="search">
+        <mat-form-field appearance="outline" class="search-field">
+          <mat-icon matPrefix>search</mat-icon>
+          <input matInput placeholder="Search your menu here" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
+        </mat-form-field>
+      </div>
+    </div>
+
+    <div class="category-tabs">
+      <button mat-stroked-button [class.active]="currentCategory() === 'all'" (click)="currentCategory.set('all')">All Menu</button>
+      <button mat-stroked-button [class.active]="currentCategory() === 'meals'" (click)="currentCategory.set('meals')">Meals</button>
+      <button mat-stroked-button [class.active]="currentCategory() === 'appetizer'" (click)="currentCategory.set('appetizer')">Appetizer</button>
+      <button mat-stroked-button [class.active]="currentCategory() === 'dessert'" (click)="currentCategory.set('dessert')">Dessert</button>
+      <button mat-stroked-button [class.active]="currentCategory() === 'beverages'" (click)="currentCategory.set('beverages')">Beverages</button>
+    </div>
+
+    <div class="menu-grid">
+      <mat-card class="menu-item" *ngFor="let it of filteredMenu()">
+        <img class="thumb" [src]="it.imageUrl" [alt]="it.name" (error)="handleImageError($event)" />
+        <div class="info">
+          <div class="name">{{ it.name }}</div>
+          <div class="meta">${{ it.price | number:'1.2-2' }} /pcs</div>
+        </div>
+        <div class="actions">
+          <button mat-stroked-button color="primary" (click)="addToOrder(it)">Order</button>
+        </div>
+      </mat-card>
+    </div>
+  </div>
+
+  <div class="right-col">
+    <div class="order-header">
+      <div class="order-title">Orders #{{ currentOrderNumber }}</div>
+      <div class="small-note">Cashier</div>
+    </div>
+
+    <div class="order-list">
+      <div class="order-item" *ngFor="let it of cartDetails()">
+        <img class="mini" [src]="it.imageUrl" [alt]="it.displayName" (error)="handleImageError($event)" />
+        <div class="o-info">
+          <div class="o-name">{{ it.displayName }}</div>
+          <div class="o-price">${{ it.price | number:'1.2-2' }}</div>
+          <div class="o-controls">
+            <button mat-icon-button (click)="dec(it.id)"><mat-icon>remove</mat-icon></button>
+            <span class="qty">{{ it.quantity }}</span>
+            <button mat-icon-button (click)="inc(it.id)"><mat-icon>add</mat-icon></button>
+          </div>
+        </div>
+        <button mat-icon-button color="warn" (click)="remove(it.id)"><mat-icon>delete</mat-icon></button>
+      </div>
+    </div>
+
+    <div class="payment-summary">
+      <div class="row"><span>Subtotal</span><span>${{ subtotal() | number:'1.2-2' }}</span></div>
+  <div class="row"><span>Tax ({{ (taxRate() * 100) | number:'1.0-0' }}%)</span><span>${{ tax() | number:'1.2-2' }}</span></div>
+      <div class="row total"><span>Total</span><span>${{ total() | number:'1.2-2' }}</span></div>
+      <button mat-flat-button color="primary" class="checkout" (click)="checkout()">Charge ${{ total() | number:'1.2-2' }}</button>
+    </div>
+  </div>
+</div>

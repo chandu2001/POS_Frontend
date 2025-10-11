@@ -1,0 +1,286 @@
+<div class="page">
+  <div class="orders-header">
+    <h2>Orders Management</h2>
+    <div class="header-actions">
+      <button mat-stroked-button routerLink="/billing">
+        <mat-icon>add</mat-icon>
+        New Order
+      </button>
+      <button mat-icon-button>
+        <mat-icon>refresh</mat-icon>
+      </button>
+    </div>
+  </div>
+
+  <!-- Summary Statistics -->
+  <div class="stats-summary">
+    <div class="stat-card">
+      <div class="stat-number">{{ pendingOrders().length }}</div>
+      <div class="stat-label">Pending</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number">{{ preparingOrders().length }}</div>
+      <div class="stat-label">Preparing</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number">{{ readyOrders().length }}</div>
+      <div class="stat-label">Ready</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-number">{{ completedOrders().length }}</div>
+      <div class="stat-label">Completed</div>
+    </div>
+  </div>
+
+  <!-- Status Tabs -->
+  <div class="status-tabs">
+    <mat-tab-group>
+      <!-- All Orders Tab -->
+      <mat-tab>
+        <ng-template mat-tab-label>
+          All Orders
+          <span class="tab-badge">{{ orders().length }}</span>
+        </ng-template>
+        <div class="orders-grid">
+          <mat-card *ngFor="let order of orders()" #orderCard [attr.data-order-id]="order.id" class="order-card" [ngClass]="['status-' + order.status, highlightedOrderId === order.id ? 'highlighted' : '']">
+            <mat-card-content>
+              <!-- Order Header -->
+              <div class="order-header">
+                <div class="order-info">
+                  <div class="order-number">#{{ order.orderNumber }}</div>
+                  <div class="customer-name">{{ order.customerName }}</div>
+                  <div class="timestamp">{{ getTimeElapsed(order.timestamp) }}</div>
+                </div>
+                <div class="status-chip">
+                  <mat-chip [color]="getStatusColor(order.status)">
+                    <mat-icon>{{ getStatusIcon(order.status) }}</mat-icon>
+                    {{ order.status | titlecase }}
+                  </mat-chip>
+                </div>
+              </div>
+
+              <!-- Order Items -->
+              <div class="order-items">
+                <div *ngFor="let item of order.items" class="order-item">
+                  <img [src]="item.imageUrl" [alt]="item.name" class="item-image" />
+                  <div class="item-details">
+                    <div class="item-name">{{ item.name }}</div>
+                    <div class="item-quantity">Qty: {{ item.quantity }}</div>
+                  </div>
+                  <div class="item-total">${{ (item.price * item.quantity) | number:'1.2-2' }}</div>
+                </div>
+              </div>
+
+              <!-- Order Notes -->
+              <div *ngIf="order.notes" class="order-notes">
+                <mat-icon class="notes-icon">note</mat-icon>
+                {{ order.notes }}
+              </div>
+
+              <!-- Order Footer -->
+              <div class="order-footer">
+                <div class="total-amount">Total: ${{ order.total | number:'1.2-2' }}</div>
+                <div class="order-actions">
+                  <button *ngIf="order.status === 'pending'" 
+                          mat-flat-button 
+                          color="accent" 
+                          (click)="startPreparing(order.id)">
+                    <mat-icon>restaurant</mat-icon>
+                    Start
+                  </button>
+                  
+                  <button *ngIf="order.status === 'preparing'" 
+                          mat-flat-button 
+                          color="primary" 
+                          (click)="markAsReady(order.id)">
+                    <mat-icon>check_circle</mat-icon>
+                    Ready
+                  </button>
+                  
+                  <button *ngIf="order.status === 'ready'" 
+                          mat-flat-button 
+                          color="primary" 
+                          (click)="markAsCompleted(order.id)">
+                    <mat-icon>done_all</mat-icon>
+                    Complete
+                  </button>
+                  
+                  <button *ngIf="order.status !== 'completed' && order.status !== 'cancelled'" 
+                          mat-stroked-button 
+                          color="warn" 
+                          (click)="cancelOrder(order.id)">
+                    <mat-icon>cancel</mat-icon>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+        
+        <!-- Empty State -->
+        <div *ngIf="orders().length === 0" class="empty-state">
+          <mat-icon class="empty-icon">receipt_long</mat-icon>
+          <h3>No Orders Yet</h3>
+          <p>Orders will appear here once customers place them.</p>
+          <button mat-flat-button color="primary" routerLink="/billing">
+            Create First Order
+          </button>
+        </div>
+      </mat-tab>
+
+      <!-- Pending Orders Tab -->
+      <mat-tab>
+        <ng-template mat-tab-label>
+          Pending
+          <span class="tab-badge">{{ pendingOrders().length }}</span>
+        </ng-template>
+        <div class="orders-grid">
+          <mat-card *ngFor="let order of pendingOrders()" class="order-card status-pending">
+            <mat-card-content>
+              <div class="order-header">
+                <div class="order-info">
+                  <div class="order-number">#{{ order.orderNumber }}</div>
+                  <div class="customer-name">{{ order.customerName }}</div>
+                  <div class="timestamp">{{ getTimeElapsed(order.timestamp) }}</div>
+                </div>
+                <mat-chip color="warn">
+                  <mat-icon>schedule</mat-icon>
+                  Pending
+                </mat-chip>
+              </div>
+
+              <div class="order-items">
+                <div *ngFor="let item of order.items" class="order-item">
+                  <img [src]="item.imageUrl" [alt]="item.name" class="item-image" />
+                  <div class="item-details">
+                    <div class="item-name">{{ item.name }}</div>
+                    <div class="item-quantity">Qty: {{ item.quantity }}</div>
+                  </div>
+                  <div class="item-total">${{ (item.price * item.quantity) | number:'1.2-2' }}</div>
+                </div>
+              </div>
+
+              <div *ngIf="order.notes" class="order-notes">
+                <mat-icon class="notes-icon">note</mat-icon>
+                {{ order.notes }}
+              </div>
+
+              <div class="order-footer">
+                <div class="total-amount">Total: ${{ order.total | number:'1.2-2' }}</div>
+                <div class="order-actions">
+                  <button mat-flat-button color="accent" (click)="startPreparing(order.id)">
+                    <mat-icon>restaurant</mat-icon>
+                    Start Preparing
+                  </button>
+                </div>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+      </mat-tab>
+
+      <!-- Preparing Orders Tab -->
+      <mat-tab>
+        <ng-template mat-tab-label>
+          Preparing
+          <span class="tab-badge">{{ preparingOrders().length }}</span>
+        </ng-template>
+        <div class="orders-grid">
+          <mat-card *ngFor="let order of preparingOrders()" class="order-card status-preparing">
+            <mat-card-content>
+              <div class="order-header">
+                <div class="order-info">
+                  <div class="order-number">#{{ order.orderNumber }}</div>
+                  <div class="customer-name">{{ order.customerName }}</div>
+                  <div class="timestamp">{{ getTimeElapsed(order.timestamp) }}</div>
+                </div>
+                <mat-chip color="accent">
+                  <mat-icon>restaurant</mat-icon>
+                  Preparing
+                </mat-chip>
+              </div>
+
+              <div class="order-items">
+                <div *ngFor="let item of order.items" class="order-item">
+                  <img [src]="item.imageUrl" [alt]="item.name" class="item-image" />
+                  <div class="item-details">
+                    <div class="item-name">{{ item.name }}</div>
+                    <div class="item-quantity">Qty: {{ item.quantity }}</div>
+                  </div>
+                  <div class="item-total">${{ (item.price * item.quantity) | number:'1.2-2' }}</div>
+                </div>
+              </div>
+
+              <div *ngIf="order.notes" class="order-notes">
+                <mat-icon class="notes-icon">note</mat-icon>
+                {{ order.notes }}
+              </div>
+
+              <div class="order-footer">
+                <div class="total-amount">Total: ${{ order.total | number:'1.2-2' }}</div>
+                <div class="order-actions">
+                  <button mat-flat-button color="primary" (click)="markAsReady(order.id)">
+                    <mat-icon>check_circle</mat-icon>
+                    Mark Ready
+                  </button>
+                </div>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+      </mat-tab>
+
+      <!-- Ready Orders Tab -->
+      <mat-tab>
+        <ng-template mat-tab-label>
+          Ready
+          <span class="tab-badge">{{ readyOrders().length }}</span>
+        </ng-template>
+        <div class="orders-grid">
+          <mat-card *ngFor="let order of readyOrders()" class="order-card status-ready">
+            <mat-card-content>
+              <div class="order-header">
+                <div class="order-info">
+                  <div class="order-number">#{{ order.orderNumber }}</div>
+                  <div class="customer-name">{{ order.customerName }}</div>
+                  <div class="timestamp">{{ getTimeElapsed(order.timestamp) }}</div>
+                </div>
+                <mat-chip color="primary">
+                  <mat-icon>check_circle</mat-icon>
+                  Ready
+                </mat-chip>
+              </div>
+
+              <div class="order-items">
+                <div *ngFor="let item of order.items" class="order-item">
+                  <img [src]="item.imageUrl" [alt]="item.name" class="item-image" />
+                  <div class="item-details">
+                    <div class="item-name">{{ item.name }}</div>
+                    <div class="item-quantity">Qty: {{ item.quantity }}</div>
+                  </div>
+                  <div class="item-total">${{ (item.price * item.quantity) | number:'1.2-2' }}</div>
+                </div>
+              </div>
+
+              <div *ngIf="order.notes" class="order-notes">
+                <mat-icon class="notes-icon">note</mat-icon>
+                {{ order.notes }}
+              </div>
+
+              <div class="order-footer">
+                <div class="total-amount">Total: ${{ order.total | number:'1.2-2' }}</div>
+                <div class="order-actions">
+                  <button mat-flat-button color="primary" (click)="markAsCompleted(order.id)">
+                    <mat-icon>done_all</mat-icon>
+                    Complete Order
+                  </button>
+                </div>
+              </div>
+            </mat-card-content>
+          </mat-card>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  </div>
+</div>

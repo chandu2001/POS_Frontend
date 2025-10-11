@@ -1,0 +1,342 @@
+<div class="tables-container">
+  <!-- Header Section -->
+  <div class="tables-header">
+    <div class="header-left">
+      <h2>Table Management</h2>
+      <p class="subtitle">Manage restaurant seating and table status</p>
+    </div>
+    <div class="header-actions">
+      <button mat-stroked-button (click)="refreshTables()">
+        <mat-icon>refresh</mat-icon>
+        Refresh
+      </button>
+      <button mat-stroked-button (click)="toggleViewMode()">
+        <mat-icon>{{ viewMode() === 'grid' ? 'view_list' : 'view_module' }}</mat-icon>
+        {{ viewMode() === 'grid' ? 'List View' : 'Grid View' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Statistics Dashboard -->
+  <div class="stats-dashboard">
+    <mat-card class="stat-card">
+      <div class="stat-icon">
+        <mat-icon>table_restaurant</mat-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ tableStats().total }}</div>
+        <div class="stat-label">Total Tables</div>
+      </div>
+    </mat-card>
+
+    <mat-card class="stat-card occupied">
+      <div class="stat-icon">
+        <mat-icon>people</mat-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ tableStats().occupied }}</div>
+        <div class="stat-label">Occupied</div>
+        <div class="stat-detail">{{ tableStats().totalCustomers }} customers</div>
+      </div>
+    </mat-card>
+
+    <mat-card class="stat-card available">
+      <div class="stat-icon">
+        <mat-icon>event_available</mat-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ tableStats().available }}</div>
+        <div class="stat-label">Available</div>
+      </div>
+    </mat-card>
+
+    <mat-card class="stat-card revenue">
+      <div class="stat-icon">
+        <mat-icon>attach_money</mat-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">${{ tableStats().totalRevenue | number:'1.0-0' }}</div>
+        <div class="stat-label">Active Revenue</div>
+        <div class="stat-detail">{{ tableStats().occupancyRate | number:'1.0-0' }}% occupancy</div>
+      </div>
+    </mat-card>
+  </div>
+
+  <!-- Zone Filter -->
+  <div class="zone-filter">
+    <mat-card>
+      <div class="filter-header">
+        <h3>Restaurant Zones</h3>
+        <div class="zone-legend">
+          <span class="legend-item" *ngFor="let zone of zoneStats()">
+            <div class="zone-color" [style.background-color]="zone.color"></div>
+            <span class="zone-name">{{ zone.name }}</span>
+            <mat-chip class="zone-chip">{{ zone.occupiedTables }}/{{ zone.totalTables }}</mat-chip>
+          </span>
+        </div>
+      </div>
+      
+      <div class="zone-buttons">
+        <button 
+          mat-stroked-button 
+          [class.active]="selectedZone() === 'all'"
+          (click)="selectedZone.set('all')">
+          <mat-icon>select_all</mat-icon>
+          All Zones
+        </button>
+        <button 
+          *ngFor="let zone of zones"
+          mat-stroked-button 
+          [class.active]="selectedZone() === zone.id"
+          [style.border-color]="zone.color"
+          (click)="selectedZone.set(zone.id)"
+          [matBadge]="getZoneOccupiedCount(zone.id)"
+          matBadgePosition="after"
+          matBadgeSize="small">
+          <div class="zone-indicator" [style.background-color]="zone.color"></div>
+          {{ zone.name }}
+        </button>
+      </div>
+    </mat-card>
+  </div>
+
+  <!-- Tables Display -->
+  <div class="tables-content">
+    <!-- Grid View -->
+    <div *ngIf="viewMode() === 'grid'" class="tables-grid">
+      <mat-card 
+        *ngFor="let table of filteredTables()" 
+        class="table-card"
+        [ngClass]="'status-' + table.status">
+        
+        <!-- Table Header -->
+        <div class="table-header">
+          <div class="table-info">
+            <div class="table-number">Table {{ table.number }}</div>
+            <div class="table-seats">{{ table.seats }} seats</div>
+          </div>
+          <div class="table-status">
+            <mat-chip [color]="getStatusColor(table.status)">
+              <mat-icon>{{ getStatusIcon(table.status) }}</mat-icon>
+              {{ table.status | titlecase }}
+            </mat-chip>
+          </div>
+        </div>
+
+        <!-- Table Content -->
+        <div class="table-content">
+          <!-- Occupied Table Info -->
+          <div *ngIf="table.status === 'occupied'" class="occupied-info">
+            <div class="customer-info">
+              <div class="customer-name">
+                <mat-icon>person</mat-icon>
+                {{ table.customerName }}
+              </div>
+              <div class="customer-details">
+                <span class="customer-count">{{ table.customerCount }} guests</span>
+                <span class="waiter">Waiter: {{ table.waiter }}</span>
+              </div>
+            </div>
+            
+            <div class="order-info">
+              <div class="order-stats">
+                <div class="order-total">
+                  <mat-icon>receipt</mat-icon>
+                  ${{ table.orderTotal | number:'1.2-2' }}
+                </div>
+                <div class="order-items">{{ table.orderItems }} items</div>
+              </div>
+              <div class="time-info">
+                <div class="time-occupied">
+                  <mat-icon>schedule</mat-icon>
+                  {{ getTimeDuration(table.timeOccupied!) }}
+                </div>
+                <div class="estimated-finish" *ngIf="table.estimatedFinish">
+                  Est. {{ getTimeUntil(table.estimatedFinish) }}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Reserved Table Info -->
+          <div *ngIf="table.status === 'reserved'" class="reserved-info">
+            <div class="reservation-details">
+              <div class="customer-name">
+                <mat-icon>event_note</mat-icon>
+                {{ table.customerName }}
+              </div>
+              <div class="reservation-time">
+                <mat-icon>schedule</mat-icon>
+                In {{ getTimeUntil(table.timeOccupied!) }}
+              </div>
+              <div class="party-size">{{ table.customerCount }} guests</div>
+            </div>
+          </div>
+
+          <!-- Available Table Info -->
+          <div *ngIf="table.status === 'available'" class="available-info">
+            <div class="availability-message">
+              <mat-icon>event_available</mat-icon>
+              Ready for seating
+            </div>
+          </div>
+
+          <!-- Cleaning/Maintenance Info -->
+          <div *ngIf="table.status === 'cleaning' || table.status === 'maintenance'" class="service-info">
+            <div class="service-message">
+              <mat-icon>{{ getStatusIcon(table.status) }}</mat-icon>
+              {{ table.status === 'cleaning' ? 'Being cleaned' : 'Under maintenance' }}
+            </div>
+            <div class="service-notes" *ngIf="table.notes">{{ table.notes }}</div>
+          </div>
+
+          <!-- Notes -->
+          <div *ngIf="table.notes && table.status !== 'cleaning' && table.status !== 'maintenance'" class="table-notes">
+            <mat-icon>note</mat-icon>
+            {{ table.notes }}
+          </div>
+        </div>
+
+        <!-- Table Actions -->
+        <div class="table-actions">
+          <ng-container [ngSwitch]="table.status">
+            <!-- Available Table Actions -->
+            <div *ngSwitchCase="'available'">
+              <button mat-flat-button color="primary" (click)="seatCustomers(table)">
+                <mat-icon>people</mat-icon>
+                Seat Customers
+              </button>
+              <button mat-stroked-button (click)="reserveTable(table)">
+                <mat-icon>event_note</mat-icon>
+                Reserve
+              </button>
+            </div>
+
+            <!-- Occupied Table Actions -->
+            <div *ngSwitchCase="'occupied'">
+              <button mat-flat-button color="primary" (click)="takeOrder(table)">
+                <mat-icon>restaurant_menu</mat-icon>
+                Take Order
+              </button>
+              <button mat-stroked-button color="warn" (click)="clearTable(table)">
+                <mat-icon>clear</mat-icon>
+                Clear Table
+              </button>
+            </div>
+
+            <!-- Reserved Table Actions -->
+            <div *ngSwitchCase="'reserved'">
+              <button mat-flat-button color="accent" (click)="seatCustomers(table)">
+                <mat-icon>people</mat-icon>
+                Seat Party
+              </button>
+            </div>
+
+            <!-- Cleaning Table Actions -->
+            <div *ngSwitchCase="'cleaning'">
+              <button mat-flat-button color="primary" (click)="markTableCleaned(table)">
+                <mat-icon>done</mat-icon>
+                Mark Clean
+              </button>
+            </div>
+
+            <!-- Maintenance Table Actions -->
+            <div *ngSwitchCase="'maintenance'">
+              <button mat-stroked-button disabled>
+                <mat-icon>build</mat-icon>
+                Under Maintenance
+              </button>
+            </div>
+          </ng-container>
+        </div>
+      </mat-card>
+    </div>
+
+    <!-- List View -->
+    <div *ngIf="viewMode() === 'list'" class="tables-list">
+      <mat-card>
+        <table class="tables-table">
+          <thead>
+            <tr>
+              <th>Table</th>
+              <th>Status</th>
+              <th>Customer</th>
+              <th>Guests</th>
+              <th>Order</th>
+              <th>Time</th>
+              <th>Waiter</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let table of filteredTables()" [ngClass]="'status-' + table.status">
+              <td class="table-number-cell">
+                <div class="table-info">
+                  <span class="number">{{ table.number }}</span>
+                  <span class="seats">{{ table.seats }} seats</span>
+                </div>
+              </td>
+              <td>
+                <mat-chip [color]="getStatusColor(table.status)" class="status-chip">
+                  <mat-icon>{{ getStatusIcon(table.status) }}</mat-icon>
+                  {{ table.status | titlecase }}
+                </mat-chip>
+              </td>
+              <td>{{ table.customerName || '-' }}</td>
+              <td>{{ table.customerCount || '-' }}</td>
+              <td>
+                <div *ngIf="table.orderTotal" class="order-cell">
+                  <div class="total">${{ table.orderTotal | number:'1.2-2' }}</div>
+                  <div class="items">{{ table.orderItems }} items</div>
+                </div>
+                <span *ngIf="!table.orderTotal">-</span>
+              </td>
+              <td>
+                <div *ngIf="table.timeOccupied" class="time-cell">
+                  <div *ngIf="table.status === 'occupied'">{{ getTimeDuration(table.timeOccupied) }}</div>
+                  <div *ngIf="table.status === 'reserved'">{{ getTimeUntil(table.timeOccupied) }}</div>
+                </div>
+                <span *ngIf="!table.timeOccupied">-</span>
+              </td>
+              <td>{{ table.waiter || '-' }}</td>
+              <td class="actions-cell">
+                <button 
+                  *ngIf="table.status === 'available'" 
+                  mat-icon-button 
+                  color="primary" 
+                  (click)="seatCustomers(table)"
+                  matTooltip="Seat Customers">
+                  <mat-icon>people</mat-icon>
+                </button>
+                <button 
+                  *ngIf="table.status === 'occupied'" 
+                  mat-icon-button 
+                  color="primary" 
+                  (click)="takeOrder(table)"
+                  matTooltip="Take Order">
+                  <mat-icon>restaurant_menu</mat-icon>
+                </button>
+                <button 
+                  *ngIf="table.status === 'occupied'" 
+                  mat-icon-button 
+                  color="warn" 
+                  (click)="clearTable(table)"
+                  matTooltip="Clear Table">
+                  <mat-icon>clear</mat-icon>
+                </button>
+                <button 
+                  *ngIf="table.status === 'cleaning'" 
+                  mat-icon-button 
+                  color="primary" 
+                  (click)="markTableCleaned(table)"
+                  matTooltip="Mark Clean">
+                  <mat-icon>done</mat-icon>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </mat-card>
+    </div>
+  </div>
+</div>

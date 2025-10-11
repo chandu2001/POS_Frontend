@@ -1,0 +1,66 @@
+.container {
+  height: 100vh;
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+}
+
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: linear-gradient(135deg, #4caf50 0%, #45a049 100%) !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+  backdrop-filter: blur(10px);
+  
+  .title {
+    font-weight: 600;
+    font-size: 20px;
+    letter-spacing: 0.5px;
+  }
+  
+  .menu-button {
+    margin-right: 8px;
+    
+    &:hover {
+      background-color: rgba(255,255,255,0.1);
+    }
+  }
+  
+  button {
+    transition: all 0.3s ease;
+    
+    &:hover {
+      transform: translateY(-1px);
+    }
+  }
+}
+
+.sidenav {
+  width: 280px;
+  padding: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f8f9fa 100%);
+  border-right: 1px solid #e0e0e0;
+  box-shadow: 2px 0 8px rgba(0,0,0,0.1);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 22px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
+  color: white;
+  text-align: center;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.content {
+  padding: 24px;
+  background: #fafafa;
+  min-height: calc(100vh - 64px);
+  overflow-y: auto;
+}
+

@@ -1,0 +1,451 @@
+<div class="products-container">
+  <!-- Header Section -->
+  <div class="products-header">
+    <h2>Product Management</h2>
+    <div class="header-actions">
+      <button mat-stroked-button (click)="exportProducts()">
+        <mat-icon>download</mat-icon>
+        Export
+      </button>
+      <button mat-stroked-button (click)="importProducts()">
+        <mat-icon>upload</mat-icon>
+        Import
+      </button>
+      <button mat-flat-button color="primary" (click)="addProduct()">
+        <mat-icon>add</mat-icon>
+        Add Product
+      </button>
+    </div>
+  </div>
+
+  
+
+  <!-- Dashboard Cards -->
+  <div class="dashboard-grid">
+    <mat-card class="stat-card stat-primary">
+      <div class="stat-icon">
+        <mat-icon>inventory_2</mat-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ productStats().totalProducts }}</div>
+        <div class="stat-label">Total Products</div>
+        <div class="stat-change">
+          {{ productStats().activeProducts }} active
+        </div>
+      </div>
+    </mat-card>
+
+    <mat-card class="stat-card stat-success">
+      <div class="stat-icon">
+        <mat-icon>trending_up</mat-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">${{ totalInventoryValue() | number:'1.2-2' }}</div>
+        <div class="stat-label">Inventory Value</div>
+        <div class="stat-change">
+          ${{ averageProfit() | number:'1.2-2' }} avg profit
+        </div>
+      </div>
+    </mat-card>
+
+    <mat-card class="stat-card stat-warning" [matBadge]="productStats().lowStockProducts" matBadgeColor="warn" [matBadgeHidden]="productStats().lowStockProducts === 0">
+      <div class="stat-icon">
+        <mat-icon>warning</mat-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ productStats().lowStockProducts }}</div>
+        <div class="stat-label">Low Stock Items</div>
+        <div class="stat-change">
+          {{ productStats().outOfStockProducts }} out of stock
+        </div>
+      </div>
+    </mat-card>
+
+    <mat-card class="stat-card stat-accent">
+      <div class="stat-icon">
+        <mat-icon>star</mat-icon>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ productStats().topSellingProducts.length > 0 ? productStats().topSellingProducts[0].popularity : 0 }}%</div>
+        <div class="stat-label">Top Performance</div>
+        <div class="stat-change">
+          {{ productStats().topSellingProducts.length > 0 ? productStats().topSellingProducts[0].name : 'N/A' }}
+        </div>
+      </div>
+    </mat-card>
+  </div>
+
+  <!-- Inventory Alerts -->
+  <mat-card class="alerts-card" *ngIf="inventoryAlerts().length > 0">
+    <mat-card-header>
+      <mat-card-title>
+        <mat-icon>notifications</mat-icon>
+        Inventory Alerts
+      </mat-card-title>
+    </mat-card-header>
+    <mat-card-content>
+      <div class="alerts-list">
+        <div *ngFor="let alert of inventoryAlerts().slice(0, 5)" class="alert-item" 
+             [ngClass]="'alert-' + alert.severity">
+          <mat-icon>{{ alert.type === 'out' ? 'error' : alert.type === 'low' ? 'warning' : 'info' }}</mat-icon>
+          <div class="alert-content">
+            <div class="alert-title">{{ alert.productName }}</div>
+            <div class="alert-message">
+              <ng-container [ngSwitch]="alert.type">
+                <span *ngSwitchCase="'out'">Out of stock</span>
+                <span *ngSwitchCase="'low'">Low stock: {{ alert.currentStock }} remaining (min: {{ alert.minStock }})</span>
+                <span *ngSwitchCase="'overstock'">Overstock detected</span>
+              </ng-container>
+            </div>
+          </div>
+          <button mat-icon-button color="primary" (click)="editProduct(findProductById(alert.productId)!)">
+            <mat-icon>edit</mat-icon>
+          </button>
+        </div>
+      </div>
+    </mat-card-content>
+  </mat-card>
+
+  <!-- Filter and Search Section -->
+  <mat-card class="filters-card">
+    <div class="filters-content">
+      <form [formGroup]="filterForm" class="filters-form">
+        <div class="filter-row">
+          <mat-form-field appearance="outline" class="search-field">
+            <mat-label>Search products</mat-label>
+            <input matInput formControlName="search" placeholder="Name, ID, or ingredient">
+            <mat-icon matSuffix>search</mat-icon>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Category</mat-label>
+            <mat-select formControlName="category">
+              <mat-option value="all">All Categories</mat-option>
+              <mat-option *ngFor="let category of categories()" [value]="category">
+                {{ category | titlecase }}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Status</mat-label>
+            <mat-select formControlName="status">
+              <mat-option value="all">All Status</mat-option>
+              <mat-option value="active">Active</mat-option>
+              <mat-option value="inactive">Inactive</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Stock Status</mat-label>
+            <mat-select formControlName="stockStatus">
+              <mat-option value="all">All Stock</mat-option>
+              <mat-option value="normal">Normal Stock</mat-option>
+              <mat-option value="low">Low Stock</mat-option>
+              <mat-option value="out">Out of Stock</mat-option>
+            </mat-select>
+          </mat-form-field>
+        </div>
+
+        <div class="filter-row">
+          <mat-form-field appearance="outline">
+            <mat-label>Sort By</mat-label>
+            <mat-select formControlName="sortBy">
+              <mat-option value="name">Name</mat-option>
+              <mat-option value="price">Price</mat-option>
+              <mat-option value="stock">Stock</mat-option>
+              <mat-option value="popularity">Popularity</mat-option>
+              <mat-option value="lastUpdated">Last Updated</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline">
+            <mat-label>Order</mat-label>
+            <mat-select formControlName="sortOrder">
+              <mat-option value="asc">Ascending</mat-option>
+              <mat-option value="desc">Descending</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <div class="filter-actions">
+            <button mat-stroked-button (click)="clearFilters()">
+              <mat-icon>clear</mat-icon>
+              Clear Filters
+            </button>
+            
+            <button mat-icon-button (click)="toggleViewMode()" 
+                    [matTooltip]="viewMode() === 'grid' ? 'Switch to Table View' : 'Switch to Grid View'">
+              <mat-icon>{{ viewMode() === 'grid' ? 'table_rows' : 'view_module' }}</mat-icon>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </mat-card>
+
+  <!-- Results Summary -->
+  <div class="results-summary">
+    <div class="summary-text">
+      Showing {{ filteredProducts().length }} of {{ productStats().totalProducts }} products
+    </div>
+    <div class="summary-chips">
+      <mat-chip-set>
+        <mat-chip *ngFor="let category of categories()" 
+                  [class.selected-chip]="filterForm.get('category')?.value === category"
+                  (click)="filterForm.get('category')?.setValue(category)">
+          {{ category | titlecase }} ({{ productStats().categories[category] || 0 }})
+        </mat-chip>
+      </mat-chip-set>
+    </div>
+  </div>
+
+  <!-- Products Display -->
+  <div class="products-content">
+    <!-- Grid View -->
+    <div *ngIf="viewMode() === 'grid'">
+      <div *ngIf="filteredProducts().length === 0" class="empty-state">
+        <mat-icon class="empty-icon">inventory_2</mat-icon>
+        <h3>No Products Found</h3>
+        <p>Try adjusting your filters or add a new product.</p>
+        <button mat-flat-button color="primary" (click)="addProduct()" aria-label="Add Product">
+          <mat-icon>add</mat-icon>
+          Add Product
+        </button>
+      </div>
+      <div class="products-grid" *ngIf="filteredProducts().length > 0">
+        <mat-card *ngFor="let product of filteredProducts()" class="product-card"
+                  [ngClass]="{'inactive-product': !product.isActive}">
+        <div class="card-header">
+          <div class="product-image">
+            <img [src]="product.image" [alt]="product.name" (error)="handleImageError($event)">
+            <div class="stock-badge" [ngClass]="'stock-' + getStockStatus(product)">
+              {{ product.stock }}
+            </div>
+          </div>
+          <div class="product-actions">
+            <button mat-icon-button [matMenuTriggerFor]="productMenu" aria-label="Product Actions">
+              <mat-icon>more_vert</mat-icon>
+            </button>
+            <mat-menu #productMenu="matMenu">
+              <button mat-menu-item (click)="editProduct(product)" aria-label="Edit Product">
+                <mat-icon>edit</mat-icon>
+                Edit Product
+              </button>
+              <button mat-menu-item (click)="toggleProductStatus(product)" aria-label="Toggle Product Status">
+                <mat-icon>{{ product.isActive ? 'visibility_off' : 'visibility' }}</mat-icon>
+                {{ product.isActive ? 'Deactivate' : 'Activate' }}
+              </button>
+              <mat-divider></mat-divider>
+              <button mat-menu-item (click)="deleteProduct(product)" class="warn-action" aria-label="Delete Product">
+                <mat-icon>delete</mat-icon>
+                Delete Product
+              </button>
+            </mat-menu>
+          </div>
+        </div>
+
+        <mat-card-content>
+          <div class="product-info">
+            <h3 class="product-name">{{ product.name }}</h3>
+            <div class="product-id">{{ product.id }}</div>
+            <p class="product-description">{{ product.description }}</p>
+            
+            <div class="product-details">
+              <div class="detail-row">
+                <mat-icon>attach_money</mat-icon>
+                <span class="price">${{ product.price | number:'1.2-2' }}</span>
+                <span class="profit-margin">({{ getProfitMargin(product) | number:'1.1-1' }}% margin)</span>
+              </div>
+              
+              <div class="detail-row">
+                <mat-icon>schedule</mat-icon>
+                <span>{{ product.prepTime }} min prep</span>
+                <span class="calories">{{ product.calories }} cal</span>
+              </div>
+              
+              <div class="detail-row">
+                <mat-icon>category</mat-icon>
+                <mat-chip>{{ product.category | titlecase }}</mat-chip>
+              </div>
+            </div>
+
+            <div class="stock-section">
+              <div class="stock-info">
+                <span class="stock-label">Stock Level</span>
+                <span class="stock-value" [ngClass]="'stock-' + getStockStatus(product)">
+                  {{ product.stock }} / {{ product.maxStock }}
+                </span>
+              </div>
+              <mat-progress-bar mode="determinate" 
+                                [value]="getStockProgressValue(product)"
+                                [color]="getStockStatus(product) === 'low' || getStockStatus(product) === 'out' ? 'warn' : 'primary'">
+              </mat-progress-bar>
+            </div>
+
+            <div class="popularity-section">
+              <div class="popularity-info">
+                <mat-icon [ngClass]="'popularity-' + getPopularityIcon(product.popularity)">
+                  {{ getPopularityIcon(product.popularity) }}
+                </mat-icon>
+                <span>{{ product.popularity }}% popularity</span>
+              </div>
+              <mat-progress-bar mode="determinate" 
+                                [value]="product.popularity" 
+                                color="accent">
+              </mat-progress-bar>
+            </div>
+
+            <div class="allergens-section" *ngIf="product.allergens.length > 0">
+              <div class="allergens-label">Allergens:</div>
+              <mat-chip-set>
+                <mat-chip *ngFor="let allergen of product.allergens" color="warn">
+                  {{ allergen | titlecase }}
+                </mat-chip>
+              </mat-chip-set>
+            </div>
+          </div>
+        </mat-card-content>
+
+        <mat-card-actions>
+          <div class="product-actions">
+            <div class="management-actions">
+              <button mat-stroked-button (click)="editProduct(product)" aria-label="Edit Product">
+                <mat-icon>edit</mat-icon>
+                Edit
+              </button>
+              <button mat-stroked-button (click)="updateStock(product, product.stock + 10)" aria-label="Add Stock">
+                <mat-icon>add</mat-icon>
+                Add Stock
+              </button>
+            </div>
+          </div>
+        </mat-card-actions>
+      </mat-card>
+    </div>
+
+    <!-- Table View -->
+    <mat-card *ngIf="viewMode() === 'table'" class="table-card">
+      <div *ngIf="filteredProducts().length === 0" class="empty-state">
+        <mat-icon class="empty-icon">inventory_2</mat-icon>
+        <h3>No Products Found</h3>
+        <p>Try adjusting your filters or add a new product.</p>
+        <button mat-flat-button color="primary" (click)="addProduct()" aria-label="Add Product">
+          <mat-icon>add</mat-icon>
+          Add Product
+        </button>
+      </div>
+      <table mat-table [dataSource]="filteredProducts()" class="products-table" *ngIf="filteredProducts().length > 0">
+        <ng-container matColumnDef="image">
+          <th mat-header-cell *matHeaderCellDef>Image</th>
+          <td mat-cell *matCellDef="let product">
+            <div class="table-image">
+              <img [src]="product.image" [alt]="product.name" (error)="handleImageError($event)">
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Product</th>
+          <td mat-cell *matCellDef="let product">
+            <div class="product-cell">
+              <div class="product-name">{{ product.name }}</div>
+              <div class="product-id">{{ product.id }}</div>
+              <mat-chip class="category-chip">{{ product.category | titlecase }}</mat-chip>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="category">
+          <th mat-header-cell *matHeaderCellDef>Category</th>
+          <td mat-cell *matCellDef="let product">
+            <mat-chip>{{ product.category | titlecase }}</mat-chip>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="price">
+          <th mat-header-cell *matHeaderCellDef>Price</th>
+          <td mat-cell *matCellDef="let product">
+            <div class="price-cell">
+              <div class="price">${{ product.price | number:'1.2-2' }}</div>
+              <div class="cost">Cost: ${{ product.cost | number:'1.2-2' }}</div>
+              <div class="profit">+{{ getProfitMargin(product) | number:'1.1-1' }}% margin</div>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="stock">
+          <th mat-header-cell *matHeaderCellDef>Stock</th>
+          <td mat-cell *matCellDef="let product">
+            <div class="stock-cell">
+              <div class="stock-value" [ngClass]="'stock-' + getStockStatus(product)">
+                {{ product.stock }}
+              </div>
+              <mat-progress-bar mode="determinate" 
+                                [value]="getStockProgressValue(product)"
+                                [color]="getStockStatus(product) === 'low' || getStockStatus(product) === 'out' ? 'warn' : 'primary'">
+              </mat-progress-bar>
+              <div class="stock-range">{{ product.minStock }} - {{ product.maxStock }}</div>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let product">
+            <mat-slide-toggle [checked]="product.isActive" 
+                              (change)="toggleProductStatus(product)"
+                              color="primary">
+              {{ product.isActive ? 'Active' : 'Inactive' }}
+            </mat-slide-toggle>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="popularity">
+          <th mat-header-cell *matHeaderCellDef>Performance</th>
+          <td mat-cell *matCellDef="let product">
+            <div class="popularity-cell">
+              <mat-icon [ngClass]="'popularity-' + getPopularityIcon(product.popularity)">
+                {{ getPopularityIcon(product.popularity) }}
+              </mat-icon>
+              <span>{{ product.popularity }}%</span>
+              <mat-progress-bar mode="determinate" [value]="product.popularity" color="accent"></mat-progress-bar>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let product">
+            <div class="action-buttons">
+              <button mat-icon-button color="primary" (click)="editProduct(product)" matTooltip="Edit Product" aria-label="Edit Product">
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button [matMenuTriggerFor]="actionMenu" matTooltip="More Actions" aria-label="Product Actions">
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              <mat-menu #actionMenu="matMenu">
+                <button mat-menu-item (click)="updateStock(product, product.stock + 10)" aria-label="Add Stock">
+                  <mat-icon>add</mat-icon>
+                  Add Stock
+                </button>
+                <button mat-menu-item (click)="toggleProductStatus(product)" aria-label="Toggle Product Status">
+                  <mat-icon>{{ product.isActive ? 'visibility_off' : 'visibility' }}</mat-icon>
+                  {{ product.isActive ? 'Deactivate' : 'Activate' }}
+                </button>
+                <mat-divider></mat-divider>
+                <button mat-menu-item (click)="deleteProduct(product)" class="warn-action" aria-label="Delete Product">
+                  <mat-icon>delete</mat-icon>
+                  Delete
+                </button>
+              </mat-menu>
+            </div>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr mat-row *matRowDef="let row; columns: displayedColumns;" 
+            [ngClass]="{'inactive-row': !row.isActive}"></tr>
+      </table>
+    </mat-card>
+  </div>
+</div>

@@ -1,0 +1,26 @@
+<mat-sidenav-container class="container">
+  <mat-sidenav #drawer mode="side" opened class="sidenav">
+    <app-sidenav></app-sidenav>
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <mat-toolbar color="primary" class="toolbar">
+      <button mat-icon-button class="menu-button" (click)="drawer.toggle()" aria-label="Toggle sidenav" #menuBtn>
+        <mat-icon>menu</mat-icon>
+      </button>
+      <span class="title">Restaurant POS</span>
+      <span class="spacer"></span>
+      <ng-container *ngIf="auth.isAuthenticated(); else loginLink">
+        <span>{{ auth.user()?.name }} ({{ auth.role() }})</span>
+        <button mat-button (click)="auth.logout()" routerLink="/login">Logout</button>
+      </ng-container>
+      <ng-template #loginLink>
+        <button mat-flat-button color="accent" routerLink="/login">Login</button>
+      </ng-template>
+    </mat-toolbar>
+
+    <div class="content">
+      <router-outlet></router-outlet>
+    </div>
+  </mat-sidenav-content>
+</mat-sidenav-container>
